@@ -1,4 +1,4 @@
-import { homedir } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import {
   makeWindow, ok, fail, readJson, keychainGet, fetchWithTimeout,
@@ -12,18 +12,47 @@ const API = 'https://api.anthropic.com/v1/messages';
 // accepted on requests that carry it.
 const SYSTEM_PROMPT = "You are Claude Code, Anthropic's official CLI for Claude.";
 
-/** Credentials live in the keychain on macOS and a dotfile elsewhere. */
-async function loadCreds() {
-  const raw = await keychainGet(KEYCHAIN_SERVICE);
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed?.claudeAiOauth) return parsed;
-    } catch { /* fall through to the file */ }
+/**
+ * The account Claude Code files its keychain item under: `$USER`, else the OS
+ * user name, and `claude-code-user` when neither is usable (as of Claude Code
+ * 2.1.325).
+ */
+export function claudeKeychainAccount(env = process.env, osUser = () => userInfo().username) {
+  let name;
+  try {
+    name = env.USER || osUser();
+  } catch {
+    return 'claude-code-user';
   }
-  const file = await readJson(CREDS_FILE);
-  if (file?.claudeAiOauth) return file;
-  return null;
+  return /^[a-zA-Z0-9._-]+$/.test(name) ? name : 'claude-code-user';
+}
+
+/** Only a login with an access token counts; a cleared item has empty strings. */
+function usable(creds) {
+  return creds?.claudeAiOauth?.accessToken ? creds : null;
+}
+
+function parseCreds(raw) {
+  try {
+    return usable(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Credentials live in the keychain on macOS and a dotfile elsewhere.
+ *
+ * Ask for Claude Code's own keychain item first: a lookup by service alone
+ * returns whichever item comes first, and a stray second item (an older AI
+ * Quotas build wrote one under "default") would then shadow the login Claude
+ * Code actually keeps fresh. Each source is taken only if it holds a usable
+ * login, so an emptied item can't hide a working one behind it.
+ */
+export async function loadCreds({ readKeychain = keychainGet, readFile = readJson } = {}) {
+  return parseCreds(await readKeychain(KEYCHAIN_SERVICE, claudeKeychainAccount()))
+    ?? parseCreds(await readKeychain(KEYCHAIN_SERVICE))
+    ?? usable(await readFile(CREDS_FILE));
 }
 
 async function getAccessToken() {
