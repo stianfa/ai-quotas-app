@@ -27,10 +27,14 @@ export function claudeKeychainAccount(env = process.env, osUser = () => userInfo
   return /^[a-zA-Z0-9._-]+$/.test(name) ? name : 'claude-code-user';
 }
 
+/** Only a login with an access token counts; a cleared item has empty strings. */
+function usable(creds) {
+  return creds?.claudeAiOauth?.accessToken ? creds : null;
+}
+
 function parseCreds(raw) {
   try {
-    const parsed = JSON.parse(raw);
-    return parsed?.claudeAiOauth ? parsed : null;
+    return usable(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -42,16 +46,13 @@ function parseCreds(raw) {
  * Ask for Claude Code's own keychain item first: a lookup by service alone
  * returns whichever item comes first, and a stray second item (an older AI
  * Quotas build wrote one under "default") would then shadow the login Claude
- * Code actually keeps fresh.
+ * Code actually keeps fresh. Each source is taken only if it holds a usable
+ * login, so an emptied item can't hide a working one behind it.
  */
-async function loadCreds() {
-  const own = parseCreds(await keychainGet(KEYCHAIN_SERVICE, claudeKeychainAccount()));
-  if (own) return own;
-  const any = parseCreds(await keychainGet(KEYCHAIN_SERVICE));
-  if (any) return any;
-  const file = await readJson(CREDS_FILE);
-  if (file?.claudeAiOauth) return file;
-  return null;
+export async function loadCreds({ readKeychain = keychainGet, readFile = readJson } = {}) {
+  return parseCreds(await readKeychain(KEYCHAIN_SERVICE, claudeKeychainAccount()))
+    ?? parseCreds(await readKeychain(KEYCHAIN_SERVICE))
+    ?? usable(await readFile(CREDS_FILE));
 }
 
 async function getAccessToken() {

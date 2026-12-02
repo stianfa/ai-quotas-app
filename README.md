@@ -107,8 +107,9 @@ A `cached` tag means the numbers came from local session logs because the provid
 `claude` or `codex login`.
 
 **"Claude Code login needs refreshing" while `claude` works fine** — an older menu bar build may
-have left a second Claude keychain item behind; see the end of "The keychain prompt problem" in
-[`mac/README.md`](mac/README.md).
+have left a second Claude keychain item behind, which older versions of AI Quotas could read
+instead of your own. Update to the current version; the end of "The keychain prompt problem" in
+[`mac/README.md`](mac/README.md) explains it, and how to remove the leftover safely.
 
 **Codex errors while Claude works** — update the Codex CLI and confirm `codex login` succeeds.
 AI Quotas uses the CLI's app-server account API and falls back to recent local quota snapshots.

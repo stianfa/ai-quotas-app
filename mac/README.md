@@ -169,17 +169,20 @@ Which item to read matters as much. Claude Code files its item under `$USER` (or
 `claude-code-user` when that name has characters outside `[a-zA-Z0-9._-]`), and AI Quotas looks
 that one up first, falling back to the first item for the service. Builds before the account fix
 created a second item under `default`. A lookup by service alone can return that stale copy ahead
-of the live one, and the app would then keep refreshing it until its refresh token expired. If
-Claude shows a login error while `claude` works, check that your own item exists and that there
-is a leftover beside it:
+of the live one, and the app would then keep refreshing it until its refresh token expired.
+
+Current builds read your own item first, so a leftover no longer gets in the way and there is no
+need to remove it. If you want to tidy up anyway, don't go by which items exist. Those older
+builds redeemed the refresh token in your own item and stored its replacement under `default`, so
+for a while `default` can hold the only refresh token that still works, even though `claude` runs
+fine on its current access token. Sign in to Claude Code again first (`/login` inside `claude`),
+so that your own item holds a fresh login, and only then remove the leftover:
 
 ```bash
-security find-generic-password -s "Claude Code-credentials" -a "$USER"
-security find-generic-password -s "Claude Code-credentials" -a default
+security delete-generic-password -s "Claude Code-credentials" -a default
 ```
 
-Only when both find an item, and your user name is not itself `default`, is the second one a
-leftover. Remove it with `security delete-generic-password -s "Claude Code-credentials" -a default`.
+Skip this if your user name is itself `default`, since that item is then your real login.
 
 ## Privacy and provider support
 
