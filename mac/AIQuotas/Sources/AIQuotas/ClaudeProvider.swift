@@ -86,12 +86,24 @@ enum ClaudeProvider {
         }
     }
 
+    /// The account Claude Code files its keychain item under: `$USER`, else the
+    /// login name, and `claude-code-user` when that is empty or has characters
+    /// outside `[a-zA-Z0-9._-]` (as of Claude Code 2.1.325).
+    static func claudeCodeAccount(
+        env: [String: String] = ProcessInfo.processInfo.environment,
+        loginName: String = NSUserName()
+    ) -> String {
+        let name = env["USER"].flatMap { $0.isEmpty ? nil : $0 } ?? loginName
+        let allowed = name.range(of: "^[a-zA-Z0-9._-]+$", options: .regularExpression) != nil
+        return allowed ? name : "claude-code-user"
+    }
+
     private static func load() -> Store? {
-        // Claude Code files its item under the login user name. Read that one first:
-        // by service alone, whichever item comes first wins, and a stray second item
-        // (builds before the account fix wrote one under "default") would shadow the
-        // login Claude Code keeps fresh, and be the one refreshed in its place.
-        let user = NSUserName()
+        // Read Claude Code's own item first: by service alone, whichever item comes
+        // first wins, and a stray second item (builds before the account fix wrote one
+        // under "default") would shadow the login Claude Code keeps fresh, and be the
+        // one refreshed in its place.
+        let user = claudeCodeAccount()
         if let data = Credentials.keychainRead(service: service, account: user),
            let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let oauth = root["claudeAiOauth"] as? [String: Any] {

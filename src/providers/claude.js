@@ -13,22 +13,42 @@ const API = 'https://api.anthropic.com/v1/messages';
 const SYSTEM_PROMPT = "You are Claude Code, Anthropic's official CLI for Claude.";
 
 /**
+ * The account Claude Code files its keychain item under: `$USER`, else the OS
+ * user name, and `claude-code-user` when neither is usable (as of Claude Code
+ * 2.1.325).
+ */
+export function claudeKeychainAccount(env = process.env, osUser = () => userInfo().username) {
+  let name;
+  try {
+    name = env.USER || osUser();
+  } catch {
+    return 'claude-code-user';
+  }
+  return /^[a-zA-Z0-9._-]+$/.test(name) ? name : 'claude-code-user';
+}
+
+function parseCreds(raw) {
+  try {
+    const parsed = JSON.parse(raw);
+    return parsed?.claudeAiOauth ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Credentials live in the keychain on macOS and a dotfile elsewhere.
  *
- * Claude Code files its keychain item under the login user name. Ask for that
- * item first: a lookup by service alone returns whichever item comes first, and
- * a stray second item (an older AI Quotas build wrote one under "default") would
- * then shadow the login Claude Code actually keeps fresh.
+ * Ask for Claude Code's own keychain item first: a lookup by service alone
+ * returns whichever item comes first, and a stray second item (an older AI
+ * Quotas build wrote one under "default") would then shadow the login Claude
+ * Code actually keeps fresh.
  */
 async function loadCreds() {
-  const raw = await keychainGet(KEYCHAIN_SERVICE, process.env.USER || userInfo().username)
-    || await keychainGet(KEYCHAIN_SERVICE);
-  if (raw) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (parsed?.claudeAiOauth) return parsed;
-    } catch { /* fall through to the file */ }
-  }
+  const own = parseCreds(await keychainGet(KEYCHAIN_SERVICE, claudeKeychainAccount()));
+  if (own) return own;
+  const any = parseCreds(await keychainGet(KEYCHAIN_SERVICE));
+  if (any) return any;
   const file = await readJson(CREDS_FILE);
   if (file?.claudeAiOauth) return file;
   return null;

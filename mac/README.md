@@ -165,18 +165,21 @@ is therefore read off the existing item and carried along with the credentials. 
 determined, the refresh is abandoned before the token is redeemed, because redeeming and then
 failing to save is what turns an expired login into a broken one.
 
-Which item to read matters as much. Claude Code files its item under your login user name, and
-AI Quotas looks that one up first, falling back to the first item for the service. Builds before
-the account fix created a second item under `default`. A lookup by service alone can return that
-stale copy ahead of the live one, and the app would then keep refreshing it until its refresh
-token expired. If Claude shows a login error while `claude` works, check for a leftover:
+Which item to read matters as much. Claude Code files its item under `$USER` (or
+`claude-code-user` when that name has characters outside `[a-zA-Z0-9._-]`), and AI Quotas looks
+that one up first, falling back to the first item for the service. Builds before the account fix
+created a second item under `default`. A lookup by service alone can return that stale copy ahead
+of the live one, and the app would then keep refreshing it until its refresh token expired. If
+Claude shows a login error while `claude` works, check that your own item exists and that there
+is a leftover beside it:
 
 ```bash
+security find-generic-password -s "Claude Code-credentials" -a "$USER"
 security find-generic-password -s "Claude Code-credentials" -a default
 ```
 
-If that finds an item, remove it with
-`security delete-generic-password -s "Claude Code-credentials" -a default`.
+Only when both find an item, and your user name is not itself `default`, is the second one a
+leftover. Remove it with `security delete-generic-password -s "Claude Code-credentials" -a default`.
 
 ## Privacy and provider support
 
