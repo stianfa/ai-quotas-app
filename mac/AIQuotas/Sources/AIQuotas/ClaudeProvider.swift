@@ -87,6 +87,16 @@ enum ClaudeProvider {
     }
 
     private static func load() -> Store? {
+        // Claude Code files its item under the login user name. Read that one first:
+        // by service alone, whichever item comes first wins, and a stray second item
+        // (builds before the account fix wrote one under "default") would shadow the
+        // login Claude Code keeps fresh, and be the one refreshed in its place.
+        let user = NSUserName()
+        if let data = Credentials.keychainRead(service: service, account: user),
+           let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let oauth = root["claudeAiOauth"] as? [String: Any] {
+            return Store(root: root, oauth: oauth, location: .keychain(account: user))
+        }
         if let data = Credentials.keychainRead(service: service),
            let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let oauth = root["claudeAiOauth"] as? [String: Any] {

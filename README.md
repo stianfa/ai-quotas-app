@@ -106,6 +106,10 @@ A `cached` tag means the numbers came from local session logs because the provid
 **"Token rejected"** — your saved login expired past the point of refresh. Sign in again with
 `claude` or `codex login`.
 
+**"Claude Code login needs refreshing" while `claude` works fine** — an older menu bar build may
+have left a second Claude keychain item behind; see the end of "The keychain prompt problem" in
+[`mac/README.md`](mac/README.md).
+
 **Codex errors while Claude works** — update the Codex CLI and confirm `codex login` succeeds.
 AI Quotas uses the CLI's app-server account API and falls back to recent local quota snapshots.
 

@@ -17,10 +17,15 @@ enum Credentials {
     ///
     /// Going through `security` means the trusted, Apple-signed binary does the read,
     /// so there is no prompt at all. This is also how the Claude Code CLI reads it.
-    static func keychainRead(service: String) -> Data? {
+    ///
+    /// With `account`, only the item filed under that account matches; without it,
+    /// the first item for the service does.
+    static func keychainRead(service: String, account: String? = nil) -> Data? {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/security")
-        proc.arguments = ["find-generic-password", "-s", service, "-w"]
+        proc.arguments = ["find-generic-password", "-s", service]
+            + (account.map { ["-a", $0] } ?? [])
+            + ["-w"]
 
         let out = Pipe()
         proc.standardOutput = out
@@ -43,8 +48,8 @@ enum Credentials {
 
     /// The account name the existing item for `service` is filed under.
     ///
-    /// `keychainRead` finds items by service alone, so the account has to be read
-    /// back off the item. It matters for writes: `-U` matches on service *and*
+    /// After a `keychainRead` by service alone, the account has to be read back
+    /// off the item. It matters for writes: `-U` matches on service *and*
     /// account, so updating under the wrong name does not update anything. It
     /// silently creates a second item that nothing reads, while the owning CLI
     /// carries on using the first. Returns nil rather than guessing, so a caller

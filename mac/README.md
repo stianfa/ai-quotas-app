@@ -165,6 +165,19 @@ is therefore read off the existing item and carried along with the credentials. 
 determined, the refresh is abandoned before the token is redeemed, because redeeming and then
 failing to save is what turns an expired login into a broken one.
 
+Which item to read matters as much. Claude Code files its item under your login user name, and
+AI Quotas looks that one up first, falling back to the first item for the service. Builds before
+the account fix created a second item under `default`. A lookup by service alone can return that
+stale copy ahead of the live one, and the app would then keep refreshing it until its refresh
+token expired. If Claude shows a login error while `claude` works, check for a leftover:
+
+```bash
+security find-generic-password -s "Claude Code-credentials" -a default
+```
+
+If that finds an item, remove it with
+`security delete-generic-password -s "Claude Code-credentials" -a default`.
+
 ## Privacy and provider support
 
 - AI Quotas has no telemetry, analytics, remote server, or account system. Quota results remain

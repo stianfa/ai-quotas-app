@@ -1,4 +1,4 @@
-import { homedir } from 'node:os';
+import { homedir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import {
   makeWindow, ok, fail, readJson, keychainGet, fetchWithTimeout,
@@ -12,9 +12,17 @@ const API = 'https://api.anthropic.com/v1/messages';
 // accepted on requests that carry it.
 const SYSTEM_PROMPT = "You are Claude Code, Anthropic's official CLI for Claude.";
 
-/** Credentials live in the keychain on macOS and a dotfile elsewhere. */
+/**
+ * Credentials live in the keychain on macOS and a dotfile elsewhere.
+ *
+ * Claude Code files its keychain item under the login user name. Ask for that
+ * item first: a lookup by service alone returns whichever item comes first, and
+ * a stray second item (an older AI Quotas build wrote one under "default") would
+ * then shadow the login Claude Code actually keeps fresh.
+ */
 async function loadCreds() {
-  const raw = await keychainGet(KEYCHAIN_SERVICE);
+  const raw = await keychainGet(KEYCHAIN_SERVICE, process.env.USER || userInfo().username)
+    || await keychainGet(KEYCHAIN_SERVICE);
   if (raw) {
     try {
       const parsed = JSON.parse(raw);
