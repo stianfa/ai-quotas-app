@@ -24,6 +24,9 @@ final class StatusItemController {
     private var measuredLeftEdge: CGFloat?
     private var measuredScreen: NSRect?
     private var rightEdge: CGFloat = 0
+    /// Most padding that still let the item fit. Halved each time macOS hides the
+    /// item, and reset whenever the free space may have changed.
+    private var paddingCap: CGFloat = .infinity
 
     init(store: QuotaStore) {
         self.store = store
@@ -69,6 +72,21 @@ final class StatusItemController {
         .merge(with: notifications.publisher(for: NSApplication.didChangeScreenParametersNotification))
         .debounce(for: .milliseconds(100), scheduler: RunLoop.main)
         .sink { [weak self] _ in self?.updatePadding() }
+        .store(in: &cancellables)
+
+        // The free space in the menu bar depends on the frontmost app's menus and
+        // can change across sleep, so give centering a fresh try at those times.
+        let workspace = NSWorkspace.shared.notificationCenter
+        Publishers.Merge(
+            workspace.publisher(for: NSWorkspace.didActivateApplicationNotification),
+            workspace.publisher(for: NSWorkspace.didWakeNotification)
+        )
+        .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
+        .sink { [weak self] _ in
+            self?.paddingCap = .infinity
+            self?.measuredLeftEdge = nil
+            self?.updatePadding()
+        }
         .store(in: &cancellables)
 
         render()
@@ -149,8 +167,23 @@ final class StatusItemController {
 
     private func centeredPadding(for button: NSStatusBarButton, imageWidth: CGFloat) -> CGFloat {
         guard let window = button.window, let screen = window.screen else { return 0 }
+        if measuredScreen != screen.frame {
+            measuredScreen = screen.frame
+            measuredLeftEdge = nil
+            paddingCap = .infinity
+        }
         let frame = window.convertToScreen(button.convert(button.bounds, to: nil))
-        guard window.frame.height > 0, frame.width > 0, screen.frame.intersects(frame) else {
+
+        // A status item that macOS laid out sits wholly inside one menu bar, left
+        // of the clock. One that does not fit is parked at a frame that runs past
+        // the screen's right edge or across two displays. Measuring that frame
+        // used to give a padding at least as large again, so the item stayed
+        // hidden for good. Instead, drop the padding so the item comes back, and
+        // allow at most half of what failed.
+        let laidOut = window.frame.height > 0 && frame.width > 0
+            && frame.minX >= screen.frame.minX && frame.maxX < screen.frame.maxX
+        guard laidOut else {
+            if appliedPadding > 0 { paddingCap = (appliedPadding / 2).rounded(.down) }
             measuredLeftEdge = nil
             return 0
         }
@@ -161,13 +194,12 @@ final class StatusItemController {
         // Resizing first grows the local button to the right. The menu bar host
         // moves its window left asynchronously. Sampling that transient right
         // edge feeds our own padding back into the next measurement.
-        if measuredLeftEdge != frame.minX || measuredScreen != screen.frame {
+        if measuredLeftEdge != frame.minX {
             let margin = max(0, min(12, (frame.width - (button.image?.size.width ?? frame.width)) / 2))
-            rightEdge = min(frame.maxX, screen.frame.maxX) - margin
+            rightEdge = frame.maxX - margin
             measuredLeftEdge = frame.minX
-            measuredScreen = screen.frame
         }
-        return max(0, (rightEdge - visibleWidth / 2 - target).rounded())
+        return min(paddingCap, max(0, (rightEdge - visibleWidth / 2 - target).rounded()))
     }
 
     /// The windows a provider shows in the menu bar: the first as the solid fill,
