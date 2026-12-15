@@ -165,6 +165,25 @@ is therefore read off the existing item and carried along with the credentials. 
 determined, the refresh is abandoned before the token is redeemed, because redeeming and then
 failing to save is what turns an expired login into a broken one.
 
+Which item to read matters as much. Claude Code files its item under `$USER` (or
+`claude-code-user` when that name has characters outside `[a-zA-Z0-9._-]`), and AI Quotas looks
+that one up first, falling back to the first item for the service. Builds before the account fix
+created a second item under `default`. A lookup by service alone can return that stale copy ahead
+of the live one, and the app would then keep refreshing it until its refresh token expired.
+
+Current builds read your own item first, so a leftover no longer gets in the way and there is no
+need to remove it. If you want to tidy up anyway, don't go by which items exist. Those older
+builds redeemed the refresh token in your own item and stored its replacement under `default`, so
+for a while `default` can hold the only refresh token that still works, even though `claude` runs
+fine on its current access token. Sign in to Claude Code again first (`/login` inside `claude`),
+so that your own item holds a fresh login, and only then remove the leftover:
+
+```bash
+security delete-generic-password -s "Claude Code-credentials" -a default
+```
+
+Skip this if your user name is itself `default`, since that item is then your real login.
+
 ## Privacy and provider support
 
 - AI Quotas has no telemetry, analytics, remote server, or account system. Quota results remain

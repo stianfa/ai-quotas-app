@@ -33,11 +33,14 @@ export async function readJson(path) {
   }
 }
 
-/** Read a secret from the macOS keychain. */
-export async function keychainGet(service) {
+/**
+ * Read a secret from the macOS keychain. With `account`, only the item filed
+ * under that account matches; without it, the first item for the service does.
+ */
+export async function keychainGet(service, account) {
   try {
     const { stdout } = await execFileAsync('security', [
-      'find-generic-password', '-s', service, '-w',
+      'find-generic-password', '-s', service, ...(account ? ['-a', account] : []), '-w',
     ]);
     return stdout.trim();
   } catch {
